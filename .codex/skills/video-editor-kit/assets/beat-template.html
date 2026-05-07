@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <title>__BEAT_ID__</title>
+    <style>
+      :root {
+        --accent: __ACCENT__;
+        --accent-2: __ACCENT_2__;
+        --text: #ffffff;
+        --muted: rgba(255, 255, 255, 0.72);
+        --panel: rgba(8, 10, 14, 0.56);
+        --border: rgba(255, 255, 255, 0.14);
+        --shadow: 0 20px 60px rgba(0, 0, 0, 0.32);
+        --font-display: "Space Grotesk", "Inter", sans-serif;
+        --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --font-mono: "JetBrains Mono", monospace;
+        --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+        --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+        --blur-card: __BLUR_PX__px;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: __VIDEO_W__px;
+        height: __VIDEO_H__px;
+        overflow: hidden;
+        background: transparent !important;
+        font-family: var(--font-body);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      .stage {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        color: var(--text);
+        background: transparent !important;
+      }
+
+      .safe {
+        position: absolute;
+        inset: __SAFE_TOP__px __SAFE_RIGHT__px __SAFE_BOTTOM__px __SAFE_LEFT__px;
+        display: flex;
+        align-items: __ALIGN_Y__;
+        justify-content: __ALIGN_X__;
+        pointer-events: none;
+      }
+
+      .card {
+        width: min(__CARD_W__px, 88vw);
+        padding: clamp(22px, 3vw, 48px);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--panel);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(var(--blur-card));
+        -webkit-backdrop-filter: blur(var(--blur-card));
+        transform: translate3d(0, 24px, 0) scale(0.98);
+        opacity: 0;
+        animation: card-in 360ms var(--ease-out) forwards;
+      }
+
+      .eyebrow {
+        margin: 0 0 14px;
+        font-size: clamp(13px, 1.1vw, 20px);
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      .title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: clamp(42px, 6vw, 112px);
+        font-weight: 700;
+        line-height: 0.98;
+      }
+
+      .metric {
+        display: inline-block;
+        color: var(--accent);
+        font-family: var(--font-mono);
+        text-shadow: 0 12px 36px color-mix(in srgb, var(--accent) 34%, transparent);
+        transform: scale(0.82);
+        animation: metric-in 420ms var(--ease-pop) 120ms forwards;
+      }
+
+      .body {
+        margin: 18px 0 0;
+        max-width: 22em;
+        font-size: clamp(20px, 2vw, 36px);
+        font-weight: 500;
+        line-height: 1.22;
+        color: var(--muted);
+      }
+
+      .highlight {
+        color: var(--text);
+        background-image: linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--accent-2) 72%, transparent) 58%);
+        background-repeat: no-repeat;
+        background-size: 0% 100%;
+        animation: highlight-in 520ms var(--ease-out) 240ms forwards;
+      }
+
+      .logo {
+        position: absolute;
+        width: __LOGO_W__px;
+        max-height: __LOGO_H__px;
+        object-fit: contain;
+        opacity: 0;
+        animation: logo-in 300ms var(--ease-out) 120ms forwards;
+      }
+
+      .logo.top-left {
+        left: __SAFE_LEFT__px;
+        top: __SAFE_TOP__px;
+      }
+
+      .logo.top-center {
+        left: 50%;
+        top: __SAFE_TOP__px;
+        transform: translateX(-50%);
+      }
+
+      .watermark {
+        position: absolute;
+        right: __SAFE_RIGHT__px;
+        bottom: __SAFE_BOTTOM__px;
+        width: __WATERMARK_W__px;
+        object-fit: contain;
+        opacity: 0.45;
+      }
+
+      @keyframes card-in {
+        to {
+          opacity: 1;
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+      }
+
+      @keyframes metric-in {
+        70% {
+          transform: scale(1.08);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      @keyframes highlight-in {
+        to {
+          background-size: 100% 100%;
+        }
+      }
+
+      @keyframes logo-in {
+        to {
+          opacity: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="stage">
+      <!-- Optional logo. Replace src or remove when not needed. -->
+      <!-- <img class="logo top-left" src="../../../brand/logo/logo.svg" alt=""> -->
+      <section class="safe">
+        <article class="card">
+          <p class="eyebrow">__EYEBROW__</p>
+          <h1 class="title">__TITLE_PREFIX__ <span class="metric">__METRIC__</span></h1>
+          <p class="body">__BODY_TEXT__ <span class="highlight">__HIGHLIGHT__</span></p>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>

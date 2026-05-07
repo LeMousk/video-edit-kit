@@ -1,0 +1,4 @@
+interface:
+  display_name: "Video Editor Kit"
+  short_description: "Edita videos con transcripcion, cortes y motion"
+  default_prompt: "Use $video-editor-kit para editar el video de input/ con el pipeline completo."

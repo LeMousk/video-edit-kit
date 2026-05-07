@@ -1,0 +1,34 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# User media and generated renders
+input/*
+output/*
+projects/*
+!input/.gitkeep
+!output/.gitkeep
+!output/compositions/
+!output/compositions/.gitkeep
+!projects/.gitkeep
+
+# User brand assets and generated preference file
+brand/logo/*
+!brand/logo/.gitkeep
+styles/client-style.md
+
+# Installed third-party tools
+skills/video-use/
+skills/hyperframes/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.python-version
+.puppeteer-cache/
+
+# Local caches and OS files
+.DS_Store
+Thumbs.db
+*.log
