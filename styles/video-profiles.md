@@ -1,6 +1,6 @@
 # Perfiles de Vídeo — Patrones de Animación por Tipo de Contenido
 
-Cada tipo de vídeo tiene una estructura narrativa diferente que determina qué beats se esperan y en qué orden. El agente debe identificar el tipo de vídeo ANTES de planificar los beats.
+Cada tipo de vídeo tiene una estructura narrativa diferente que determina qué beats se esperan y en qué orden. Claude debe identificar el tipo de vídeo ANTES de planificar los beats.
 
 ---
 

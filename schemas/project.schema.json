@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://video-editor-kit.local/schemas/project.schema.json",
+  "title": "Video Editor Project State",
+  "type": "object",
+  "required": ["version", "slug", "created_at", "source", "media", "mode", "subtitles", "transcription", "metrics", "events", "checklist"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "slug": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$" },
+    "name": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+
+    "source": {
+      "type": "object",
+      "required": ["original_name", "path", "hash_sha256", "size_bytes"],
+      "additionalProperties": false,
+      "properties": {
+        "original_name": { "type": "string" },
+        "path": { "type": "string", "description": "Relative path inside the project folder, e.g. source/video.mp4" },
+        "absolute_path": { "type": "string" },
+        "hash_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "size_bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "media": {
+      "type": "object",
+      "required": ["width", "height", "fps", "duration", "aspect"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "effective_width": { "type": "integer", "minimum": 1 },
+        "effective_height": { "type": "integer", "minimum": 1 },
+        "fps": { "type": "number", "minimum": 1 },
+        "duration": { "type": "number", "minimum": 0 },
+        "aspect": { "type": "string", "enum": ["16:9", "9:16", "1:1", "4:3"] },
+        "rotation": { "type": "integer" }
+      }
+    },
+
+    "mode": { "type": "string", "enum": ["full", "cut-only"] },
+
+    "subtitles": {
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "style": {
+          "anyOf": [
+            { "type": "null" },
+            { "type": "string", "enum": ["full", "karaoke", "highlights", "discrete"] }
+          ]
+        }
+      }
+    },
+
+    "transcription": {
+      "type": "object",
+      "required": ["provider"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "anyOf": [
+            { "type": "null" },
+            { "type": "string", "enum": ["elevenlabs", "openai"] }
+          ]
+        },
+        "fallback_used": { "type": "boolean" }
+      }
+    },
+
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "api_cost_usd": { "type": "number", "minimum": 0 },
+        "transcribe_seconds": { "type": "number", "minimum": 0 },
+        "cut_seconds": { "type": "number", "minimum": 0 },
+        "render_seconds": { "type": "number", "minimum": 0 },
+        "raw_duration": { "type": ["number", "null"], "minimum": 0 },
+        "edited_duration": { "type": ["number", "null"], "minimum": 0 },
+        "final_duration": { "type": ["number", "null"], "minimum": 0 }
+      }
+    },
+
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ts", "phase", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "ts": { "type": "string", "format": "date-time" },
+          "phase": { "type": "string" },
+          "level": { "type": "string", "enum": ["info", "warn", "error"] },
+          "message": { "type": "string" }
+        }
+      }
+    },
+
+    "checklist": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "duration_verified": { "type": "boolean" },
+        "audio_present": { "type": "boolean" },
+        "silences_reviewed": { "type": "boolean" },
+        "overlays_present": { "type": "boolean" },
+        "alpha_verified": { "type": "boolean" },
+        "subtitles_synced_or_skipped": { "type": "boolean" },
+        "verify_frames_extracted": { "type": "boolean" },
+        "codec_verified": { "type": "boolean" },
+        "files_in_project_folder": { "type": "boolean" },
+        "temp_paths_documented": { "type": "boolean" }
+      },
+      "required": [
+        "duration_verified", "audio_present", "silences_reviewed", "overlays_present",
+        "alpha_verified", "subtitles_synced_or_skipped", "verify_frames_extracted",
+        "codec_verified", "files_in_project_folder", "temp_paths_documented"
+      ]
+    }
+  }
+}

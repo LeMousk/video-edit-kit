@@ -10,84 +10,76 @@ Nada especifico del proyecto debe quedar fuera de esa carpeta salvo copias/enlac
 
 ## project.json
 
-Crear al iniciar y actualizar al terminar cada fase.
+Lo genera `scripts/Initialize-VideoProject.ps1` y se valida contra `schemas/project.schema.json`. Actualizalo al cerrar cada fase con `scripts/Update-ProjectState.ps1`.
 
 ```json
 {
-  "id": "2026-05-06_slug",
+  "version": 1,
+  "slug": "slug",
+  "name": "2026-05-06_slug",
   "created_at": "2026-05-06T18:30:00-04:00",
   "source": {
-    "input_file": "input/video.mp4",
-    "project_copy": "source/video.mp4",
-    "hash": null
-  },
-  "settings": {
-    "mode": "full",
-    "subtitles": {
-      "enabled": true,
-      "style": "karaoke"
-    },
-    "transcription_provider": "elevenlabs",
-    "openai_fallback_used": false
+    "original_name": "video.mp4",
+    "path": "source/video.mp4",
+    "absolute_path": "<ruta absoluta dentro del proyecto>",
+    "hash_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "size_bytes": 0
   },
   "media": {
     "width": null,
     "height": null,
+    "effective_width": null,
+    "effective_height": null,
     "fps": null,
     "duration": null,
-    "aspect": null
+    "aspect": null,
+    "rotation": 0
   },
-  "paths": {
-    "raw_transcript": "transcripts/raw.json",
-    "clean_transcript": "transcripts/clean.json",
-    "edl": "edit/edl.json",
-    "beats_plan": "beats_plan.json",
-    "draft": "renders/draft/draft.mp4",
-    "final": "renders/final/final.mp4"
-  },
+  "mode": "full",
+  "subtitles": { "enabled": true, "style": "karaoke" },
+  "transcription": { "provider": "elevenlabs", "fallback_used": false },
   "metrics": {
-    "api_cost_estimate_usd": 0,
-    "transcription_seconds": 0,
+    "api_cost_usd": 0,
+    "transcribe_seconds": 0,
     "cut_seconds": 0,
     "render_seconds": 0,
     "raw_duration": 0,
-    "edited_duration": 0,
-    "final_duration": 0
+    "edited_duration": null,
+    "final_duration": null
   },
   "events": [],
   "checklist": {}
 }
 ```
 
+`effective_width`/`effective_height` son las dimensiones de display tras aplicar la rotacion (iPhone vertical declara `rotation: 90`). `transcription.fallback_used` pasa a `true` si ElevenLabs falla y se usa OpenAI.
+
 ## beats_plan.json
 
-Guardar antes de generar HTMLs. Es la fuente de verdad para iteraciones.
+Guardar antes de generar HTMLs. Es la fuente de verdad para iteraciones. Se valida contra `schemas/beats_plan.schema.json`. Cada beat puede declarar sus propios `video_effects`.
 
 ```json
 {
-  "project_id": "2026-05-06_slug",
-  "video_effects": [
-    {
-      "id": "fx_01",
-      "type": "zoom-in",
-      "start": 12.4,
-      "duration": 1.2,
-      "intensity": 1.08,
-      "reason": "Destacar frase clave"
-    }
-  ],
+  "version": 1,
+  "project_slug": "slug",
+  "aspect_ratio": "9:16",
+  "total_beats": 1,
+  "generated_at": "2026-05-06T18:40:00-04:00",
   "beats": [
     {
       "id": "beat_01",
-      "type": "stat-card",
-      "start": 3.2,
+      "type": "stat_card",
+      "timestamp_in": 3.2,
       "duration": 4.0,
-      "text": "90%",
-      "position": "safe-right",
-      "html": "compositions/beat_01.html",
-      "overlay": "overlays/beat_01.mov",
-      "reason": "Dato fuerte mencionado en transcript",
-      "requires_logo": false
+      "title": "90%",
+      "label": "de los casos",
+      "position": { "anchor": "bottom", "width_pct": 85 },
+      "reason": "Dato fuerte mencionado en el transcript",
+      "html_path": "compositions/beat_01.html",
+      "overlay_path": "overlays/beat_01.mov",
+      "video_effects": [
+        { "effect": "zoom-in", "start": 3.2, "duration": 1.2, "magnitude": 1.08, "target": "face" }
+      ]
     }
   ]
 }
@@ -117,15 +109,14 @@ Marcar en `project.json.checklist`:
 
 - `duration_verified`
 - `audio_present`
-- `silence_checked`
+- `silences_reviewed`
 - `overlays_present`
 - `alpha_verified`
-- `subtitles_synced_or_disabled`
-- `video_effects_applied_or_skipped_reason`
-- `three_frames_extracted`
+- `subtitles_synced_or_skipped`
+- `verify_frames_extracted`
 - `codec_verified`
-- `all_project_files_inside_folder`
-- `temporary_paths_documented`
+- `files_in_project_folder`
+- `temp_paths_documented`
 
 ## HyperFrames Fallback
 

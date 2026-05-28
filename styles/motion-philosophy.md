@@ -84,7 +84,7 @@ Evitar siempre:
 <meta charset="UTF-8">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
+  
   body {
     width: 1920px;
     height: 1080px;
@@ -92,13 +92,13 @@ Evitar siempre:
     font-family: 'Inter', sans-serif;
     overflow: hidden;
   }
-
+  
   /* El contenedor principal siempre position: absolute; inset: 0 */
   .scene {
     position: absolute;
     inset: 0;
   }
-
+  
   /* Cards con liquid glass */
   .card {
     position: absolute;
@@ -109,7 +109,7 @@ Evitar siempre:
     padding: 24px 32px;
     animation: fadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
-
+  
   @keyframes fadeUp {
     from { opacity: 0; transform: translateY(20px); }
     to   { opacity: 1; transform: translateY(0); }

@@ -43,7 +43,7 @@ notes.md
 ## 1. Analisis Y Transcripcion
 
 1. Identifica el video nombrado por el usuario en `input/`.
-2. Detecta anchura, altura, duracion y FPS con `FFPROBE_BIN`.
+2. Detecta anchura, altura, duracion y FPS con ffprobe. En Windows lee las rutas de los binarios de `cache/env-report.json` (lo escribe `scripts/Test-VideoEditorEnvironment.ps1`); nunca invoques `ffmpeg`/`ffprobe` desnudos en produccion. Comprueba ademas `libass_available`: si es `false`, los subtitulos se renderizan como overlay HTML (no con el filtro `subtitles`/`ass`). Ver `references/lessons-learned.md`.
 3. Detecta metadata de rotacion (`displaymatrix/rotation`). Si el archivo esta almacenado horizontal con rotacion 90/270, usa la resolucion de display para `project.json.media` y normaliza a pixeles fisicos correctos antes de cortar/renderizar.
 4. Calcula aspect ratio: `16:9`, `4:3`, `1:1` o `9:16`.
 5. Lee `styles/aspect-ratios.md` para ese formato.
@@ -58,8 +58,8 @@ notes.md
 
 1. Analiza transcript para fillers, silencios de mas de 0.5s, retakes y tartamudeos.
 2. Genera EDL en `projects/YYYY-MM-DD_slug/edit/edl.json`.
-3. Corta segmentos con video copiado si es seguro y audio siempre recodificado: `-c:v copy -c:a aac -b:a 192k`. Si hay rotacion 90/270 o dimensiones almacenadas que no coinciden con display, re-encodea video para normalizar orientacion y resolucion.
-4. Valida cada segmento con `silencedetect`; si hay silencio sospechoso, detente.
+3. Corta segmentos con video copiado si es seguro y audio SIEMPRE recodificado: `-c:v copy -c:a aac -b:a 192k`. Nunca `-c copy` a secas (los paquetes AAC se desincronizan y aparece silencio). En `.MOV` de iPhone/movil (multi-stream: AAC + spatial 4ch) pon `-ss`/`-to` ANTES de `-i` y usa `-map 0:a:0`. Si hay rotacion 90/270 o dimensiones que no coinciden con display, re-encodea video para normalizar orientacion y resolucion.
+4. Valida CADA segmento con `silencedetect` JUSTO despues de cortarlo, antes de concatenar (pipeline: cortar -> verificar audio -> concatenar). Si hay silencio sospechoso, detente.
 5. Guarda segmentos en `projects/YYYY-MM-DD_slug/edit/segments/`.
 6. Concatena segmentos y guarda `projects/YYYY-MM-DD_slug/renders/edited.mp4`.
 7. Valida duracion y audio del editado.
@@ -73,7 +73,7 @@ notes.md
 4. Filtra por aspect ratio: sin cards laterales en `9:16`, anchos reducidos en `1:1`.
 5. Mantiene minimo 2s entre beats salvo accents muy breves.
 6. Asigna timestamps exactos desde `transcripts/clean.json`.
-7. Anade efectos de video cuando aporten enfasis: `zoom-in`, `zoom-out`, `punch-in`, `speed-ramp-soft`, `reframe`, `freeze-emphasis`. Deben ser sutiles y no marear.
+7. Anade efectos de video cuando aporten enfasis: `zoom-in`, `zoom-out`, `punch-in`, `speed-ramp-soft`, `reframe`, `freeze-emphasis`. Deben ser sutiles y no marear. Para zoom temporal usa SIEMPRE `zoompan` con la variable `in_time` (`d=1`, `s=WxH:fps=N`, curva smoothstep); NUNCA `crop` con expresion `t`: en FFmpeg 8.x `crop` no re-evalua por frame y el zoom queda congelado. Recetas en `styles/effects-catalog.md` y `references/lessons-learned.md`.
 8. En modo `full`, incluye al menos un efecto de video real si existe una frase, dato o CTA que merezca enfasis. Si no aplicas efectos, escribe una razon explicita en `notes.md`.
 9. Guarda `projects/YYYY-MM-DD_slug/beats_plan.json` antes de escribir HTMLs. Incluye beats, efectos, razones, timestamps, duraciones y rutas.
 10. Decide sin preguntar salvo ambiguedad real.
@@ -104,6 +104,13 @@ Reglas HTML:
 - Blur por ratio: `16:9` 20px, `9:16` 8px, `1:1` 12px.
 - Logo desde `brand/logo/` si existe, sin distorsionar (`object-fit: contain`).
 - Usa `.codex/skills/video-editor-kit/assets/beat-template.html` como base visual para cards, stats, highlights y CTAs. Sustituye placeholders por valores reales de resolucion, safe area, blur, textos y logo.
+- Subtitulos: usa `.codex/skills/video-editor-kit/assets/subtitle-templates/<estilo>.html` (`full`, `karaoke`, `highlights`, `discrete`) segun lo que pidio el usuario.
+
+Karaoke (overlay HTML driven por el seek-loop de `capture.js`):
+
+- Ventanas de linea SIN solape: `show_out[i] == show_in[i+1]`. Exactamente una linea visible por frame; solo la ultima tiene cola residual. Cambio visible/oculto INSTANTANEO (sin `transition: opacity` en la linea).
+- NUNCA un `gsap.timeline({paused:true})` anadido a `gsap.globalTimeline`: los `set()` quedan congelados y no responden a `seek(t)`. Usa una state machine idempotente `applyState(t)` enganchada a `seek` (ya implementada en `subtitle-templates/karaoke.html`).
+- Asegura UTF-8 real en el texto (sin mojibake `Ã¡`/`Ã©`/`Ã±`) antes de generar el HTML.
 
 Despues de escribir HTMLs, toma screenshots de cada beat y corrige problemas visuales sin preguntar.
 
@@ -116,9 +123,9 @@ Si HyperFrames falla:
 
 ## 4.5. Revision Visual
 
-1. Comprueba puerto 5190 antes de arrancar.
-2. Arranca HyperFrames con `bun run studio` desde `skills/hyperframes`.
-3. Abre o entrega `http://localhost:5190`.
+1. Comprueba que el puerto 5190 esta libre antes de arrancar (`Get-NetTCPConnection -LocalPort 5190` en Windows, `lsof -i :5190` en mac/Linux). No abras el proceso equivocado.
+2. Si la primera carga se queda infinita, aplica el fix de SSR: `ssr: { external: ['hono'] }` en `skills/hyperframes/packages/studio/vite.config.ts` (el setup ya lo intenta).
+3. Arranca HyperFrames con `bun run studio` desde `skills/hyperframes`. Verifica que el server RESPONDE antes de decirle al usuario que abra; luego abre/entrega `http://localhost:5190`.
 4. Genera tambien `projects/YYYY-MM-DD_slug/renders/draft/draft.mp4` cuando sea practico para revisar timing global.
 5. Di: "HyperFrames abierto. Aqui puedes ver y ajustar tus animaciones. Cuando estes listo, vuelve aqui y dime lo que sea."
 6. Espera a "renderiza" antes de continuar.
@@ -128,9 +135,9 @@ Si HyperFrames falla:
 1. Copia `templates/capture.js` a `projects/YYYY-MM-DD_slug/compositions/capture.js`.
 2. Edita solo `BEATS` y variables necesarias.
 3. Ejecuta con `VIDEO_W`, `VIDEO_H`, `VIDEO_FPS`, `FFMPEG_BIN` y `FFPROBE_BIN`.
-4. Verifica que cada `.mov` tiene pixel format `yuva*`.
-5. Guarda overlays en `projects/YYYY-MM-DD_slug/overlays/`.
-6. Aplica efectos de video del `beats_plan.json` con filtros FFmpeg sobre el video base o sobre segmentos intermedios dentro de `cache/`. Ejemplos: zoom suave para destacar una frase, punch-in corto en un dato, zoom-out para cierre.
+4. Verifica que cada `.mov` tiene pixel format `yuva*`. Ademas, alfa correcto != contenido visible: extrae un frame del overlay en un momento activo (sobre todo karaoke) y confirma que no esta vacio antes de compositar.
+5. Guarda overlays en `projects/YYYY-MM-DD_slug/overlays/`. Si Puppeteer falla 2 veces para el mismo beat, usa `scripts/Render-FallbackBeat.py` (Pillow -> ProRes 4444) y registra el evento.
+6. Aplica efectos de video del `beats_plan.json` con filtros FFmpeg sobre el video base o sobre segmentos intermedios dentro de `cache/`. Para zoom temporal usa `zoompan` con `in_time` (`d=1`, `s=WxH:fps=N`), NUNCA `crop` con `t`. Compon siempre con array de argumentos + call operator, nunca interpolando strings en `-filter_complex`. Draft: `libx264 -preset ultrafast -crf 28`; final: `-preset slow -crf 18` (audio `-c:a copy`).
 7. Si hay efectos de video, genera un base intermedio como `cache/base_with_effects.mp4` y compone overlays sobre ese archivo. Si no hay efectos, compone sobre `renders/edited.mp4`.
 8. Compone overlays en sus timestamps con `overlay=0:0`.
 9. Guarda preview si corresponde en `projects/YYYY-MM-DD_slug/renders/draft/draft.mp4`.
@@ -139,16 +146,27 @@ Si HyperFrames falla:
 
 ## 6. Verificacion Y Entrega
 
-1. Verifica duracion del final con `ffprobe`.
-2. Ejecuta `silencedetect` sobre el final.
-3. Extrae 3 frames representativos a `projects/YYYY-MM-DD_slug/verify/frame_%d.png`.
-4. Verifica codec, resolucion, FPS y que el archivo final tiene audio.
-5. Si hay overlays, verifica que existen y que sus pix_fmt empiezan por `yuva`.
-6. Si hay subtitulos, verifica que estan sincronizados o documenta desajuste residual.
-7. Confirma que todos los archivos especificos del proyecto estan dentro de `projects/YYYY-MM-DD_slug/`.
-8. Marca checklist en `project.json.checklist`: `duration_verified`, `audio_present`, `silence_checked`, `overlays_present`, `alpha_verified`, `subtitles_synced_or_disabled`, `video_effects_applied_or_skipped_reason`, `three_frames_extracted`, `codec_verified`, `all_project_files_inside_folder`, `temporary_paths_documented`.
-9. Actualiza `notes.md` con decisiones, rutas temporales, costes/tiempos y resultado.
-10. Entrega la ruta `projects/YYYY-MM-DD_slug/renders/final/final.mp4` con duracion.
+La verificacion tiene dos partes y NO se entrega sin las dos en verde.
+
+### 6a. Checklist booleano (`project.json.checklist`)
+
+1. Duracion del final con ffprobe -> `duration_verified`.
+2. `silencedetect` sobre el final (sin silencios largos inesperados) -> `audio_present`, `silences_reviewed`.
+3. Codec, resolucion y FPS correctos -> `codec_verified`.
+4. Si hay overlays: existen y su `pix_fmt` empieza por `yuva` -> `overlays_present`, `alpha_verified`.
+5. Subtitulos sincronizados o desactivados -> `subtitles_synced_or_skipped`.
+6. Todos los archivos del proyecto dentro de `projects/YYYY-MM-DD_slug/` -> `files_in_project_folder`, `temp_paths_documented`.
+
+Marca cada item con `scripts/Update-ProjectState.ps1 -Checklist @{...}`. En Windows valida los JSON con `python scripts/quick_validate.py <project>`.
+
+### 6b. Revision visual OBLIGATORIA
+
+El checklist booleano NO detecta efectos no renderizados, overlays vacios, mojibake ni karaoke solapado. Antes de declarar "listo":
+
+1. Extrae >= 6 frames del `renders/final/final.mp4` a `verify/`, cubriendo: el pico de cada zoom/efecto declarado, 1 frame de CONTROL fuera de toda ventana de efecto, 2-3 momentos de karaoke denso, y el primer y ultimo beat (`ffmpeg -y -i final.mp4 -ss <t> -frames:v 1 verify/final_<t>.png`) -> `verify_frames_extracted`.
+2. Abre/lee cada PNG y comparalo con la expectativa: el zoom se ve (encuadre cerrado vs base); el frame de control se ve como el base; el karaoke muestra UNA linea; los acentos son correctos (no mojibake); el highlight tiene el color de acento.
+3. Si algo no coincide, NO entregues: diagnostica (zoom -> `zoompan`+`in_time`, no `crop`+`t`; overlay vacio -> HTML/state machine/mojibake; karaoke solapado -> `show_out[i]=show_in[i+1]`).
+4. Solo con checklist verde Y revision visual OK: actualiza `notes.md` y entrega la ruta `projects/YYYY-MM-DD_slug/renders/final/final.mp4` con su duracion y unos frames.
 
 ## Iteracion
 

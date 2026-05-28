@@ -1,6 +1,6 @@
 # Catálogo de Efectos y Animaciones
 
-Lista completa de efectos disponibles. El cliente puede pedirlos por su nombre o describirlos en lenguaje natural al agente. Todos usan **paleta neutra profesional** por defecto (blanco, gris, negro). Si el cliente tiene colores definidos en `client-style.md`, esos se aplican como acento.
+Lista completa de efectos disponibles. El cliente puede pedirlos por su nombre o describirlos en lenguaje natural a Claude. Todos usan **paleta neutra profesional** por defecto (blanco, gris, negro). Si el cliente tiene colores definidos en `client-style.md`, esos se aplican como acento.
 
 ---
 
@@ -252,16 +252,16 @@ Logo en esquina inferior con baja opacidad durante todo el vídeo.
 
 ---
 
-## Cómo añade el agente un efecto a un vídeo ya editado
+## Cómo añade Claude un efecto a un vídeo ya editado
 
 1. Cliente pide en lenguaje natural: "añade un contador animado hasta 5000 en el segundo 32"
-2. El agente busca el efecto en este catálogo (`contador-animado`)
+2. Claude busca el efecto en este catálogo (`contador-animado`)
 3. Genera el HTML del nuevo beat usando la paleta neutra (o el `client-style.md`)
 4. Lo añade a `output/compositions/[nombre]/` y a la lista de BEATS de `capture.js`
 5. Actualiza el `edl.json` con el nuevo overlay
 6. Renderiza solo ese beat (no todos)
 7. Re-composita el vídeo final
 
-Si el cliente pide algo que no está en el catálogo, el agente:
+Si el cliente pide algo que no está en el catálogo, Claude:
 - Sugiere el efecto más parecido del catálogo
 - Si nada encaja, lo crea desde cero usando los principios de `motion-philosophy.md` y la paleta neutra

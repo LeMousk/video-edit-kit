@@ -60,6 +60,14 @@ else
   echo "Node/Bun not found. Install Node 22+ and Bun before using HyperFrames."
 fi
 
+# Apply hono SSR fix to HyperFrames Studio (avoids infinite load in Vite SSR).
+VITE_CONFIG="skills/hyperframes/packages/studio/vite.config.ts"
+if [ -f "$VITE_CONFIG" ] && ! grep -q "external.*hono" "$VITE_CONFIG"; then
+  echo "== Applying hono/Vite SSR fix =="
+  perl -0pi -e "s/plugins:\s*\[/ssr: { external: ['hono'] },\n    plugins: [/" "$VITE_CONFIG" \
+    || echo "  (could not patch vite.config.ts automatically; add ssr.external=['hono'] by hand)"
+fi
+
 if command -v python3 >/dev/null && [ -f "skills/video-use/requirements.txt" ]; then
   python3 -m pip install -r skills/video-use/requirements.txt
 elif command -v python >/dev/null && [ -f "skills/video-use/requirements.txt" ]; then

@@ -42,15 +42,26 @@ Para editar videos sigue `.codex/skills/video-editor-kit/references/pipeline.md`
 
 Reglas duras:
 
-- ProRes 4444 para alfa; nunca VP9/WebM ni chroma key.
-- Cortes con audio recodificado: `-c:a aac -b:a 192k`.
+- ProRes 4444 para alfa; nunca VP9/WebM, screen blend ni chroma key. HTML de overlays con fondo transparente.
+- Cortes con audio recodificado: `-c:a aac -b:a 192k`; nunca `-c copy` solo. En `.MOV` de movil, `-ss` antes de `-i`.
+- Zoom temporal con `zoompan` + `in_time`, nunca `crop` con `t` (FFmpeg 8.x lo congela).
 - HTML con fondo transparente y dimensiones detectadas por `ffprobe`.
 - No hardcodear 1920x1080.
 - No cubrir la cara del hablante.
 - Mantener todo output especifico dentro de `projects/YYYY-MM-DD_slug/`.
 - Crear y actualizar `project.json` y `beats_plan.json`.
 - Abrir HyperFrames para revision y esperar `renderiza` antes del final.
-- Extraer frames de verificacion antes de declarar terminado.
+- Verificar antes de entregar: checklist booleano + revision visual de >= 6 frames del final. No declarar "listo" a la ligera (Fase 6b de `pipeline.md`).
+- Todas las lecciones de renders reales (alfa, zoom, karaoke, audio, verificacion) en `.codex/skills/video-editor-kit/references/lessons-learned.md`.
+
+## Trampas De PowerShell (Windows)
+
+- Escribe JSON con `[IO.File]::WriteAllText($path, $json, [Text.UTF8Encoding]::new($false))`; `Set-Content -Encoding utf8` mete BOM y rompe parsers estrictos.
+- Parsea floats de ffprobe con `[double]::Parse($s, [Globalization.CultureInfo]::InvariantCulture)` (el locale espanol usa coma decimal).
+- Captura stderr de exes nativos via `cmd /c "exe args 2>&1"`; redirigir con `2>$null` o `*>&1` lanza `NativeCommandError`/`RemoteException`.
+- ffprobe: prefiere `-of default=nw=1:nk=1` (evita la coma final de `csv=p=0`).
+- `$Args` es variable automatica reservada (usa otro nombre). PS 5.1 no soporta `??`, `?.`, `?:`.
+- Define `PYTHONIOENCODING=utf-8` para helpers Python que imprimen texto del transcript; `MPLCONFIGDIR` a una carpeta escribible si usan Matplotlib.
 
 ## Variables De Entorno
 

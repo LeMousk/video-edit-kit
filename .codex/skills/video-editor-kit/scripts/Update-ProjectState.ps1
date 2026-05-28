@@ -1,81 +1,113 @@
+<#
+.SYNOPSIS
+    Atomically reads, mutates, and writes back a project's project.json.
+
+.PARAMETER Project
+    Path to the project folder (containing project.json).
+
+.PARAMETER Set
+    Hashtable of dotted-path -> value updates. e.g. @{ 'mode'='cut-only'; 'subtitles.enabled'=$true }
+
+.PARAMETER AppendEvent
+    Hashtable describing a single event to append to events[]. Required keys: phase, message.
+    Optional: level (default 'info'), ts (default now).
+
+.PARAMETER Checklist
+    Hashtable of checklist boolean updates. e.g. @{ 'duration_verified'=$true }
+
+.EXAMPLE
+    .\Update-ProjectState.ps1 -Project projects\2026-05-06_test -Set @{ 'subtitles.style'='karaoke' }
+
+.EXAMPLE
+    .\Update-ProjectState.ps1 -Project projects\2026-05-06_test -AppendEvent @{ phase='cut'; message='8 silences trimmed' }
+
+.EXAMPLE
+    .\Update-ProjectState.ps1 -Project projects\2026-05-06_test -Checklist @{ alpha_verified=$true; codec_verified=$true }
+#>
+
+[CmdletBinding()]
 param(
-  [Parameter(Mandatory = $true)]
-  [string]$ProjectDir,
-
-  [string]$Stage = "",
-  [string]$Status = "",
-  [string]$Message = "",
-
-  [Parameter(ValueFromRemainingArguments = $true)]
-  [string[]]$Set = @()
+    [Parameter(Mandatory)][string]$Project,
+    [hashtable]$Set,
+    [hashtable]$AppendEvent,
+    [hashtable]$Checklist
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = 'Stop'
 
-function Set-NestedValue {
-  param(
-    [Parameter(Mandatory = $true)]$Object,
-    [Parameter(Mandatory = $true)][string]$Path,
-    $Value
-  )
+$projectDir = Resolve-Path -LiteralPath $Project -ErrorAction Stop
+$jsonPath = Join-Path $projectDir 'project.json'
+if (-not (Test-Path $jsonPath)) {
+    Write-Error "project.json not found at $jsonPath"
+    exit 1
+}
 
-  $parts = $Path.Split(".")
-  $cursor = $Object
-  for ($i = 0; $i -lt $parts.Length - 1; $i++) {
-    $part = $parts[$i]
-    if (-not ($cursor.PSObject.Properties.Name -contains $part) -or $null -eq $cursor.$part) {
-      $cursor | Add-Member -NotePropertyName $part -NotePropertyValue ([pscustomobject]@{}) -Force
+# ── Read ──────────────────────────────────────────────────────────────────────
+$raw = Get-Content -LiteralPath $jsonPath -Raw -Encoding utf8
+$obj = $raw | ConvertFrom-Json
+
+function Set-DottedPath {
+    param([object]$Obj, [string]$Path, $Value)
+    $parts = $Path -split '\.'
+    $cur = $Obj
+    for ($i = 0; $i -lt $parts.Count - 1; $i++) {
+        $key = $parts[$i]
+        if ($null -eq $cur.$key) {
+            $cur | Add-Member -NotePropertyName $key -NotePropertyValue ([pscustomobject]@{}) -Force
+        }
+        $cur = $cur.$key
     }
-    $cursor = $cursor.$part
-  }
-
-  $leaf = $parts[-1]
-  $cursor | Add-Member -NotePropertyName $leaf -NotePropertyValue $Value -Force
+    $leaf = $parts[-1]
+    if ($cur.PSObject.Properties.Name -contains $leaf) {
+        $cur.$leaf = $Value
+    } else {
+        $cur | Add-Member -NotePropertyName $leaf -NotePropertyValue $Value -Force
+    }
 }
 
-function Convert-Scalar {
-  param([string]$Value)
-  if ($Value -eq "true") { return $true }
-  if ($Value -eq "false") { return $false }
-  if ($Value -eq "null") { return $null }
-  $number = 0.0
-  if ([double]::TryParse($Value, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$number)) {
-    return $number
-  }
-  return $Value
+# ── Apply -Set ────────────────────────────────────────────────────────────────
+if ($Set) {
+    foreach ($k in $Set.Keys) {
+        Set-DottedPath -Obj $obj -Path $k -Value $Set[$k]
+    }
 }
 
-$projectJsonPath = Join-Path $ProjectDir "project.json"
-if (-not (Test-Path -LiteralPath $projectJsonPath)) {
-  throw "project.json not found: $projectJsonPath"
+# ── Apply -AppendEvent ────────────────────────────────────────────────────────
+if ($AppendEvent) {
+    if (-not $AppendEvent.ContainsKey('phase'))   { Write-Error "AppendEvent requires 'phase'."; exit 1 }
+    if (-not $AppendEvent.ContainsKey('message')) { Write-Error "AppendEvent requires 'message'."; exit 1 }
+    $evt = [ordered]@{
+        ts      = if ($AppendEvent.ContainsKey('ts'))    { $AppendEvent['ts'] }    else { (Get-Date).ToString('o') }
+        phase   = $AppendEvent['phase']
+        level   = if ($AppendEvent.ContainsKey('level')) { $AppendEvent['level'] } else { 'info' }
+        message = $AppendEvent['message']
+    }
+    if ($null -eq $obj.events) {
+        $obj | Add-Member -NotePropertyName events -NotePropertyValue @() -Force
+    }
+    $newEvents = @($obj.events) + [pscustomobject]$evt
+    $obj.events = $newEvents
 }
 
-$project = Get-Content -LiteralPath $projectJsonPath -Raw | ConvertFrom-Json
-
-$setEntries = @()
-foreach ($rawEntry in $Set) {
-  $setEntries += ($rawEntry -split ";") | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+# ── Apply -Checklist ──────────────────────────────────────────────────────────
+if ($Checklist) {
+    if ($null -eq $obj.checklist) {
+        $obj | Add-Member -NotePropertyName checklist -NotePropertyValue ([pscustomobject]@{}) -Force
+    }
+    foreach ($k in $Checklist.Keys) {
+        if ($obj.checklist.PSObject.Properties.Name -contains $k) {
+            $obj.checklist.$k = [bool]$Checklist[$k]
+        } else {
+            $obj.checklist | Add-Member -NotePropertyName $k -NotePropertyValue ([bool]$Checklist[$k]) -Force
+        }
+    }
 }
 
-foreach ($entry in $setEntries) {
-  $idx = $entry.IndexOf("=")
-  if ($idx -lt 1) { throw "Invalid -Set entry '$entry'. Use path=value." }
-  $path = $entry.Substring(0, $idx)
-  $value = Convert-Scalar -Value $entry.Substring($idx + 1)
-  Set-NestedValue -Object $project -Path $path -Value $value
-}
+# ── Write atomically (.tmp + rename), UTF-8 without BOM ───────────────────────
+$tmpPath = "$jsonPath.tmp"
+$json = $obj | ConvertTo-Json -Depth 12
+[System.IO.File]::WriteAllText($tmpPath, $json, [System.Text.UTF8Encoding]::new($false))
+Move-Item -LiteralPath $tmpPath -Destination $jsonPath -Force
 
-if ($Stage -or $Status -or $Message) {
-  $event = [pscustomobject]@{
-    at = (Get-Date).ToString("o")
-    stage = $Stage
-    status = $Status
-    message = $Message
-  }
-  $events = @($project.events)
-  $events += $event
-  $project.events = $events
-}
-
-$project | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $projectJsonPath -Encoding UTF8
-$project | ConvertTo-Json -Depth 20
+# ── Output the state path for chaining ────────────────────────────────────────
+$jsonPath

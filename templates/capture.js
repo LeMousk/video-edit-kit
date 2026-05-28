@@ -1,80 +1,57 @@
 #!/usr/bin/env node
-// Capture template. Copy this to the project compositions folder and fill BEATS.
+// Template de captura — copia esto a output/compositions/[nombre]/capture.js
+// y parametriza BEATS con los beats del vídeo.
 //
 // USO: node capture.js
 // REQUIERE: VIDEO_W, VIDEO_H como env vars (o edita los defaults abajo)
 
-const { execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { execSync } = require('child_process');
 
-const COMP_DIR = __dirname;
-function findProjectRoot(startDir) {
-  let current = startDir;
-  while (true) {
-    if (
-      fs.existsSync(path.join(current, '.codex', 'skills', 'video-editor-kit')) ||
-      fs.existsSync(path.join(current, 'skills', 'hyperframes'))
-    ) {
-      return current;
-    }
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
+// ── Resolve puppeteer-core via stable path ────────────────────────────────────
+// The repo root is two levels up from any output/compositions/[name]/ folder,
+// or one level up if this template lives in templates/ directly.
+function resolveRepoRoot() {
+  let dir = __dirname;
+  for (let i = 0; i < 5; i++) {
+    if (fs.existsSync(path.join(dir, 'skills', 'hyperframes'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
   }
-  return path.resolve(startDir, '../../..');
+  throw new Error('Could not locate repo root (skills/hyperframes not found in any ancestor)');
+}
+const REPO_ROOT = resolveRepoRoot();
+const puppeteer = require(path.join(REPO_ROOT, 'skills', 'hyperframes', 'node_modules', 'puppeteer-core'));
+
+// ── Resolve ffmpeg/ffprobe and Chrome from cache/env-report.json ──────────────
+function loadEnvReport() {
+  const p = path.join(REPO_ROOT, 'cache', 'env-report.json');
+  if (!fs.existsSync(p)) {
+    throw new Error('cache/env-report.json missing — run scripts/Test-VideoEditorEnvironment.ps1 first');
+  }
+  return JSON.parse(fs.readFileSync(p, 'utf8'));
+}
+const envReport = loadEnvReport();
+
+function resolveChrome() {
+  if (process.env.CHROME_BIN && fs.existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
+  if (envReport.chrome_bin && fs.existsSync(envReport.chrome_bin)) return envReport.chrome_bin;
+  const candidates = [
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Google\\Chrome\\Application\\chrome.exe'),
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ].filter(Boolean);
+  for (const c of candidates) { if (fs.existsSync(c)) return c; }
+  throw new Error('Chrome binary not found. Set CHROME_BIN or install Chrome.');
 }
 
-const PROJECT_ROOT = process.env.PROJECT_ROOT || findProjectRoot(COMP_DIR);
-function requireFromProject(packageName) {
-  const searchPaths = [
-    path.join(PROJECT_ROOT, 'node_modules'),
-    path.join(PROJECT_ROOT, 'skills/hyperframes/node_modules'),
-    path.join(PROJECT_ROOT, 'skills/hyperframes/packages/studio/node_modules'),
-  ];
-  const resolved = require.resolve(packageName, { paths: searchPaths });
-  return require(resolved);
-}
-
-const puppeteer = requireFromProject('puppeteer-core');
-
-// ── Configuración ─────────────────────────────────────────────────────────────
-function firstExisting(paths) {
-  return paths.find((candidate) => candidate && fs.existsSync(candidate));
-}
-
-const CHROME = process.env.CHROME_BIN || firstExisting([
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium-browser',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-]);
-const FFMPEG = process.env.FFMPEG_BIN || firstExisting([
-  '/opt/homebrew/bin/ffmpeg',
-  '/usr/local/bin/ffmpeg',
-  '/usr/bin/ffmpeg',
-  'C:/ffmpeg/bin/ffmpeg.exe',
-]);
-const FFPROBE = process.env.FFPROBE_BIN || firstExisting([
-  '/opt/homebrew/bin/ffprobe',
-  '/usr/local/bin/ffprobe',
-  '/usr/bin/ffprobe',
-  'C:/ffmpeg/bin/ffprobe.exe',
-]);
-
-if (!CHROME) {
-  throw new Error('No se encontro Chrome/Edge. Define CHROME_BIN con la ruta completa del navegador.');
-}
-if (!FFMPEG || !fs.existsSync(FFMPEG)) {
-  throw new Error(`No se encontro FFMPEG_BIN: ${FFMPEG}`);
-}
-if (!FFPROBE || !fs.existsSync(FFPROBE)) {
-  throw new Error(`No se encontro FFPROBE_BIN: ${FFPROBE}`);
-}
+const CHROME  = resolveChrome();
+const FFMPEG  = process.env.FFMPEG_BIN  || envReport.ffmpeg_bin;
+const FFPROBE = process.env.FFPROBE_BIN || envReport.ffprobe_bin;
 
 // FPS: lee del entorno (debe coincidir con el FPS del vídeo source para evitar stutter)
 const FPS = parseInt(process.env.VIDEO_FPS || '30', 10);
@@ -83,11 +60,12 @@ const FPS = parseInt(process.env.VIDEO_FPS || '30', 10);
 const W = parseInt(process.env.VIDEO_W || '1920', 10);
 const H = parseInt(process.env.VIDEO_H || '1080', 10);
 
+const COMP_DIR = __dirname;
 const OUT_DIR  = path.join(COMP_DIR, 'renders');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 // ── Lista de beats ─────────────────────────────────────────────────────────────
-// The agent fills this per video. Format: { file, duration seconds }
+// Claude rellena esto según el vídeo. Formato: { file, duration (segundos) }
 const BEATS = [
   // { file: 'beat_01_intro.html', duration: 5.2 },
   // { file: 'beat_02_dato.html',  duration: 4.0 },
@@ -133,7 +111,7 @@ async function captureBeat(browser, beat) {
   const outPath = path.join(OUT_DIR, `${name}.mov`);
   execSync(
     `"${FFMPEG}" -y -framerate ${FPS} -i "${framesDir}/f%05d.png" ` +
-    `-c:v prores_ks -profile:v 4 -pix_fmt yuva444p12le -an "${outPath}"`,
+    `-c:v prores_ks -profile:v 4 -pix_fmt yuva444p10le -an "${outPath}"`,
     { stdio: 'inherit' }
   );
 
@@ -154,7 +132,7 @@ async function captureBeat(browser, beat) {
 
 (async () => {
   if (BEATS.length === 0) {
-    console.error('ERROR: La lista BEATS esta vacia. El agente debe rellenarla antes de ejecutar.');
+    console.error('ERROR: La lista BEATS está vacía. Claude debe rellenarla antes de ejecutar.');
     process.exit(1);
   }
 

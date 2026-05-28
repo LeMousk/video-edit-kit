@@ -10,7 +10,10 @@ Esta version esta pensada para distribuirse limpia: no incluye API keys, estilos
 - Instrucciones compatibles con agentes en `AGENTS.md`
 - Estilos base en `styles/`
 - Plantilla de captura en `templates/capture.js`
-- Helpers PowerShell en `scripts/`
+- Helpers PowerShell en `scripts/` (Initialize/Update/Test-Env) + helpers Python (`Render-FallbackBeat.py` fallback Pillow, `quick_validate.py`)
+- Esquemas JSON en `schemas/` (project + beats_plan)
+- Plantillas de subtitulos en `.codex/skills/video-editor-kit/assets/subtitle-templates/` (full, karaoke, highlights, discrete)
+- Reglas de renders reales en `.codex/skills/video-editor-kit/references/lessons-learned.md`
 - Setup para macOS/Linux (`setup.sh`) y Windows (`setup.ps1`)
 - Carpetas vacias para `input/`, `output/`, `projects/` y `brand/logo/`
 

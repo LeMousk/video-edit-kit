@@ -1,6 +1,6 @@
 # Sistema de Triggers — Cuándo y Qué Animar
 
-Este archivo define las reglas exactas que determinan qué beat se genera en cada momento del transcript. El agente debe aplicar estas reglas mecánicamente, sin improvisación.
+Este archivo define las reglas exactas que determinan qué beat se genera en cada momento del transcript. Claude debe aplicar estas reglas mecánicamente, sin improvisación.
 
 ---
 
@@ -149,7 +149,7 @@ Cuando el hablante invita al espectador a hacer algo.
 "caso de éxito" / "caso real"
 "[nombre] consiguió..." / "[nombre] pasó de..."
 "testimonio" / "me escribió" / "me dijo"
-"en la comunidad" / "en el programa" / "en el metodo" (si aplica al cliente)
+"en mi comunidad" / "en mi programa" (si aplica al cliente)
 ```
 
 ### Especificación de proof card:

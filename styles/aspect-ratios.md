@@ -154,6 +154,20 @@ font-weight: 700;  /* más grueso — legible en móvil */
 - **Sin beat de cierre con face cam desplazada** — no hay espacio en vertical
 - **Karaoke**: más grande y bold que en landscape — es lo más importante
 
+### Zonas verticales en 9:16 — subtítulos vs cards (NO solapar)
+
+En vertical, subtítulos y cards inferiores comparten la franja de abajo y es fácil
+que se pisen (texto encima de texto, ilegible). Separa las dos zonas verticalmente
+y deja un hueco claro entre ellas:
+
+- **Subtítulos / karaoke**: parte ALTA de la franja inferior, ~28–34% desde abajo
+  (por encima del cuerpo del hablante). Reserva ese espacio con `SAFE_BOTTOM`.
+- **Cards de info (stat, CTA, highlight)**: parte BAJA, ~3–5% desde abajo.
+- **Hueco mínimo entre ambas zonas**: ~25% del alto del frame.
+- Nunca pongas una card que crezca hacia arriba dentro de la banda reservada para
+  subtítulos. Si una card es alta, reduce su contenido o súbela como beat superior;
+  no la solapes con el karaoke.
+
 ### Beats NO disponibles en 9:16
 - Beat de cierre con face cam desplazada (requiere espacio lateral)
 - Bullet list de más de 3 items simultáneos

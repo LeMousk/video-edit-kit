@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://video-editor-kit.local/schemas/beats_plan.schema.json",
+  "title": "Video Editor Beats Plan",
+  "type": "object",
+  "required": ["version", "project_slug", "aspect_ratio", "total_beats", "beats"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "project_slug": { "type": "string" },
+    "aspect_ratio": { "type": "string", "enum": ["16:9", "9:16", "1:1", "4:3"] },
+    "total_beats": { "type": "integer", "minimum": 0 },
+    "generated_at": { "type": ["string", "null"], "format": "date-time" },
+
+    "beats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "timestamp_in", "duration"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": [
+              "intro", "section_title", "bullet_card", "highlight",
+              "highlight_warning", "stat_card", "bullet_list_inline",
+              "cierre", "subtitle", "logo_reveal", "card", "custom"
+            ]
+          },
+          "timestamp_in": { "type": "number", "minimum": 0 },
+          "duration": { "type": "number", "minimum": 0 },
+          "text": { "type": ["string", "null"] },
+          "title": { "type": ["string", "null"] },
+          "subtitle": { "type": ["string", "null"] },
+          "label": { "type": ["string", "null"] },
+
+          "position": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "anchor": { "type": "string", "enum": ["top", "center", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"] },
+              "offset_x_pct": { "type": "number" },
+              "offset_y_pct": { "type": "number" },
+              "width_pct": { "type": "number", "minimum": 0, "maximum": 100 }
+            }
+          },
+
+          "reason": { "type": "string", "description": "Why this beat at this timestamp — references trigger or video-profile rule" },
+          "html_path": { "type": ["string", "null"], "description": "Relative to project folder, e.g. compositions/beat_01.html" },
+          "overlay_path": { "type": ["string", "null"], "description": "Relative path of the rendered .mov overlay" },
+
+          "video_effects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["effect"],
+              "additionalProperties": false,
+              "properties": {
+                "effect": { "type": "string", "enum": ["zoom-in", "zoom-out", "punch-in", "speed-ramp-soft", "reframe", "freeze-emphasis"] },
+                "start": { "type": "number", "minimum": 0 },
+                "duration": { "type": "number", "minimum": 0 },
+                "magnitude": { "type": "number", "description": "Effect intensity (e.g. zoom factor 1.0-2.0)" },
+                "target": { "type": "string", "description": "What to focus on (face, card, full)" }
+              }
+            }
+          },
+
+          "transcript_word_range": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "start_word_index": { "type": "integer", "minimum": 0 },
+              "end_word_index": { "type": "integer", "minimum": 0 }
+            }
+          },
+
+          "subtitle_style": {
+            "anyOf": [
+              { "type": "null" },
+              { "type": "string", "enum": ["full", "karaoke", "highlights", "discrete"] }
+            ]
+          },
+
+          "rendered_with_fallback": { "type": "boolean", "description": "true if rendered via Pillow fallback instead of Puppeteer" },
+          "notes": { "type": ["string", "null"] },
+
+          "bullets": {
+            "type": "array",
+            "description": "For bullet_card type",
+            "items": { "type": "object" }
+          },
+          "value": { "type": ["string", "number", "null"], "description": "For stat_card" },
+          "items": { "type": "array", "description": "For bullet_list_inline" }
+        }
+      }
+    }
+  }
+}

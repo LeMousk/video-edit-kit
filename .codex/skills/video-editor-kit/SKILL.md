@@ -31,14 +31,14 @@ Despues de guardar `styles/client-style.md`, confirma: `Estilo guardado. Ya pued
 
 Al empezar en el workspace:
 
-1. Detecta rutas completas de `ffmpeg` y `ffprobe`; guardalas mentalmente como `FFMPEG_BIN` y `FFPROBE_BIN`. En Windows usa los `.exe` encontrados por `Get-Command`. Nunca llames `ffmpeg` o `ffprobe` sin ruta completa en comandos de produccion.
+1. Detecta rutas completas de `ffmpeg` y `ffprobe`. En Windows ejecuta `scripts/Test-VideoEditorEnvironment.ps1` y lee `ffmpeg_bin`/`ffprobe_bin`/`chrome_bin` de `cache/env-report.json`; en mac/Linux descubre con `command -v`. Nunca llames `ffmpeg` o `ffprobe` sin ruta completa en comandos de produccion.
 2. Ejecuta el test de alfa ProRes 4444 de 1 segundo. Debe devolver un `pix_fmt` que empiece por `yuva`, idealmente `yuva444p12le` o `yuva444p10le` segun el encoder disponible. Si falla, detente.
 3. Verifica `input/`, `output/compositions/`, `projects/`, `styles/` y `brand/logo/`.
 4. Comprueba `.env` sin mostrar secretos. Debe tener `ELEVENLABS_API_KEY` u `OPENAI_API_KEY` con valor solo cuando vayas a transcribir. Si falta, pide una key una sola vez y nunca la imprimas.
 5. Verifica dependencias: `skills/video-use`, `skills/hyperframes`, Node 22+, Bun, Python/uv y `skills/hyperframes/node_modules`.
 6. En Windows, define `MPLCONFIGDIR` hacia una carpeta escribible del workspace (por ejemplo `output/`) antes de usar helpers que importen Matplotlib.
 7. En Windows, define `PYTHONIOENCODING=utf-8` al ejecutar helpers Python que imprimen texto del transcript; evita fallos por consola legacy con caracteres no ASCII.
-8. Usa `scripts/Test-VideoEditorEnvironment.ps1` cuando estes en Windows para producir un reporte JSON del entorno y, si ya hay carpeta de proyecto, guardarlo en `logs/environment.json`.
+8. En Windows, `scripts/Test-VideoEditorEnvironment.ps1` escribe `cache/env-report.json` (binarios, `prores_4444_alpha`, `pix_fmt`, `libass_available`, `transcription_provider`, `hyperframes_port_free`). Si `libass_available` es `false`, renderiza subtitulos como overlay HTML, no con el filtro `subtitles`/`ass`.
 9. Si `styles/client-style.md` no existe, haz onboarding de estilo una pregunta cada vez y guardalo con el formato de `styles/default-style.md`.
 
 ## Proyecto Por Video
@@ -117,8 +117,10 @@ Lee solo lo necesario, en este orden:
 - `styles/triggers.md`: disparadores de beats.
 - `styles/video-profiles.md`: patrones narrativos.
 - `styles/effects-catalog.md`: efectos reutilizables para iteraciones.
-- `.codex/skills/video-editor-kit/assets/beat-template.html`: plantilla base de beat con tokens OM.
-- `.codex/skills/video-editor-kit/references/project-contract.md`: esquema de `project.json`, `beats_plan.json` y checklist.
+- `.codex/skills/video-editor-kit/assets/beat-template.html`: plantilla base de beat con tokens (`__TITLE__`, `__VIDEO_W__`, `__ACCENT__`, ...).
+- `.codex/skills/video-editor-kit/assets/subtitle-templates/<estilo>.html`: subtitulos `full`/`karaoke`/`highlights`/`discrete` (el karaoke ya trae la state machine idempotente correcta).
+- `.codex/skills/video-editor-kit/references/project-contract.md`: esquema de `project.json`, `beats_plan.json` y checklist (validables con `schemas/` + `scripts/quick_validate.py`).
+- `.codex/skills/video-editor-kit/references/lessons-learned.md`: reglas de renders reales (zoom, alfa, karaoke, audio, verificacion). Leelo antes de editar.
 - `projects/`: historial para mantener consistencia.
 - `skills/video-use/SKILL.md`: helpers de transcripcion/corte, usando esta skill como capa superior.
 - `skills/hyperframes/skills/hyperframes/SKILL.md`: autoria HTML cuando haga falta detalle.
@@ -126,7 +128,10 @@ Lee solo lo necesario, en este orden:
 
 ## Reglas Duras
 
-- ProRes 4444 para alfa; nunca VP9/WebM ni chroma key.
+- ProRes 4444 para alfa (`yuva444p12le` encode / `yuva444p10le` capture); nunca VP9/WebM, nunca screen blend (tine de rosa), nunca chroma key (fleje verde), nunca fondo solido en el HTML de overlays.
+- Zoom temporal solo con `zoompan` + `in_time` (`d=1`); nunca `crop` con `t` (FFmpeg 8.x lo congela). Karaoke sin solape (`show_out[i]==show_in[i+1]`) y con state machine idempotente, nunca `gsap.timeline({paused:true})` anadido a `globalTimeline`.
+- Tras codificar overlays, verifica `pix_fmt yuva*` Y que un frame activo no esta vacio (alfa correcto != contenido visible).
+- No declares "listo" sin checklist verde Y revision visual de >= 6 frames (Fase 6b de `references/pipeline.md`).
 - Transcribe primero con ElevenLabs. Usa OpenAI solo como fallback si ElevenLabs no esta configurado o falla.
 - Audio recodificado en cortes: `-c:a aac -b:a 192k`; nunca `-c copy` a secas.
 - Mantener todos los outputs de cada video dentro de su carpeta `projects/YYYY-MM-DD_slug/`.

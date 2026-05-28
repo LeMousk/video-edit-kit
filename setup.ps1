@@ -85,6 +85,17 @@ if ($bun) {
   Write-Warning "Node/Bun not found. Install Node 22+ and Bun before using HyperFrames."
 }
 
+# Apply hono SSR fix to HyperFrames Studio (avoids infinite load in Vite SSR)
+$viteConfig = "skills/hyperframes/packages/studio/vite.config.ts"
+if (Test-Path $viteConfig) {
+  $vc = Get-Content $viteConfig -Raw
+  if ($vc -notmatch "external.*hono") {
+    Write-Step "Applying hono/Vite SSR fix"
+    $vc = $vc -replace "plugins:\s*\[", "ssr: { external: ['hono'] },`n    plugins: ["
+    [IO.File]::WriteAllText((Resolve-Path $viteConfig).Path, $vc, [Text.UTF8Encoding]::new($false))
+    Write-Host "  [OK] hono SSR fix applied"
+  }
+}
 if ($python -and (Test-Path "skills/video-use/requirements.txt")) {
   & $python -m pip install -r "skills/video-use/requirements.txt"
 } else {

@@ -1,0 +1,113 @@
+<!doctype html>
+<!--
+  Subtitle style: KARAOKE — words highlight as they are spoken, line by line.
+  Token: __LINES_JSON__ — array of lines, each:
+    { "show_in": <s>, "show_out": <s>,
+      "words": [ { "w": "text", "t_in": <s>, "t_out": <s>, "hl": false }, ... ] }
+  Also: __VIDEO_W__, __VIDEO_H__.
+
+  CRITICAL (lessons learned — do not regress):
+    - Adjacent line windows MUST NOT overlap: show_out[i] === show_in[i+1].
+      Only the last line keeps a small residual tail. Exactly one line shows per frame.
+    - Driven by capture.js via gsap.globalTimeline.seek(t). Do NOT build a
+      gsap.timeline({paused:true}) added to globalTimeline — its .set() calls
+      freeze and never respond to seek(). Use the idempotent applyState(t) below.
+    - Line show/hide is instant (no opacity transition on .ka-line).
+    - body { background: transparent } — never a solid color.
+    - Ensure __LINES_JSON__ text is real UTF-8 (a, e, n, ...), not mojibake.
+-->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    :root { --accent: #fbbf24; } /* mirrors styles/default-style.md; override with client brand */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: __VIDEO_W__px;
+      height: __VIDEO_H__px;
+      background: transparent !important;
+      overflow: hidden;
+    }
+    #ka-root {
+      position: absolute;
+      bottom: 8%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 88%;
+      text-align: center;
+    }
+    .ka-line { display: none; }            /* instant show/hide — never a transition */
+    .ka-line.visible { display: block; }
+    .word {
+      display: inline-block;
+      font-family: 'Inter', sans-serif;
+      font-weight: 800;
+      font-size: clamp(40px, 3.8vw, 90px);
+      line-height: 1.2;
+      text-transform: uppercase;
+      letter-spacing: 0.01em;
+      color: rgba(255, 255, 255, 0.55);
+      padding: 0 0.16em;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+    }
+    .word.active {
+      color: #ffffff;
+      background: linear-gradient(180deg, transparent 60%,
+                  color-mix(in srgb, var(--accent) 85%, transparent) 60%,
+                  color-mix(in srgb, var(--accent) 85%, transparent) 92%, transparent 92%);
+    }
+    .word.hl { color: var(--accent); }       /* key term preview before it is spoken */
+    .word.hl.active { color: #ffffff; }
+  </style>
+</head>
+<body>
+  <div id="ka-root"></div>
+  <script>
+    const LINES = __LINES_JSON__;
+    const root = document.getElementById('ka-root');
+
+    // Build the DOM once.
+    const rendered = LINES.map((line) => {
+      const div = document.createElement('div');
+      div.className = 'ka-line';
+      const wordEls = line.words.map((w) => {
+        const el = document.createElement('span');
+        el.className = 'word' + (w.hl ? ' hl' : '');
+        el.textContent = w.w;
+        div.appendChild(el);
+        div.appendChild(document.createTextNode(' '));
+        return el;
+      });
+      root.appendChild(div);
+      return { div, wordEls, line };
+    });
+
+    // Idempotent: given a time t, set the exact visual state. Safe on every seek.
+    function applyState(t) {
+      rendered.forEach(({ div, wordEls, line }) => {
+        const lineVisible = (t >= line.show_in && t < line.show_out);
+        div.className = lineVisible ? 'ka-line visible' : 'ka-line';
+        line.words.forEach((w, i) => {
+          const active = (t >= w.t_in && t < w.t_out);
+          let cls = 'word';
+          if (w.hl) cls += ' hl';
+          if (active) cls += ' active';
+          wordEls[i].className = cls;
+        });
+      });
+    }
+
+    // Drive applyState from capture.js's seek-loop instead of a paused timeline.
+    window.gsap = window.gsap || gsap;
+    gsap.globalTimeline.pause();
+    const origSeek = gsap.globalTimeline.seek.bind(gsap.globalTimeline);
+    gsap.globalTimeline.seek = function (t, suppressEvents) {
+      applyState(typeof t === 'number' ? t : 0);
+      return origSeek(t, suppressEvents);
+    };
+    applyState(0);
+  </script>
+</body>
+</html>
